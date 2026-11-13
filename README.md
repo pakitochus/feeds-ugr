@@ -17,6 +17,14 @@ descargado: ábrelo, mira las clases reales de cada noticia y ajusta `selectors`
 herramientas del navegador, clic derecho -> Inspeccionar).
 Si falla, **no se despliega** y se conserva el feed anterior.
 
+## Contenido completo de cada noticia
+Con `fetch_content: true` (ya activado), el script entra en el enlace de cada noticia (las `content_limit`
+más recientes, con `delay` segundos de pausa) y mete el cuerpo en el feed (`content:encoded`).
+El cuerpo se localiza con `article.node .field--name-body`; se puede cambiar con `selectors.content`.
+Si una noticia falla, ese item conserva solo el resumen y el resto sigue igual.
+En Thunderbird: Gestionar suscripciones -> selecciona la carpeta del feed -> marca
+**"Mostrar el resumen del artículo en lugar de cargar la página web"**, para ver el cuerpo del feed.
+
 ## Probar en local
     pip install -r requirements.txt
     python scrape.py                       # descarga y genera en ./site

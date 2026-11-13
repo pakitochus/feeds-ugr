@@ -27,7 +27,12 @@ def fetch(url, retries=3):
         try:
             r = requests.get(url, headers={"User-Agent": UA, "Accept-Language": "es,en;q=0.8"}, timeout=30)
             r.raise_for_status()
-            r.encoding = r.encoding or r.apparent_encoding
+            if "charset" not in r.headers.get("content-type", "").lower():
+                try:
+                    r.content.decode("utf-8")
+                    r.encoding = "utf-8"
+                except UnicodeDecodeError:
+                    r.encoding = r.apparent_encoding
             return r.text
         except requests.RequestException as e:
             last = e
@@ -114,6 +119,64 @@ def build_entries(html_text, cfg, base_url, tz, limit):
     return entries, mode, len(items)
 
 
+ALLOWED_TAGS = {"p", "br", "a", "img", "ul", "ol", "li", "strong", "b", "em", "i", "u",
+                "h1", "h2", "h3", "h4", "h5", "h6", "table", "thead", "tbody", "tr", "td", "th",
+                "blockquote", "pre", "code", "figure", "figcaption", "div", "hr", "sup", "sub"}
+ALLOWED_ATTRS = {"a": {"href"}, "img": {"src", "alt"}, "ol": {"start"}, "td": {"colspan", "rowspan"}, "th": {"colspan", "rowspan"}}
+DEFAULT_CONTENT_SELECTORS = ["article.node .field--name-body", "article.node .node__content", "main article"]
+
+
+def clean_content(node, base_url):
+    """Devuelve HTML limpio y con URLs absolutas a partir de un nodo de bs4."""
+    for t in node.find_all(["script", "style", "noscript", "form", "button", "svg", "iframe", "nav"]):  # <source> se desenvuelve abajo, no se borra: lxml puede anidar la <img> dentro
+        t.decompose()
+    for t in node.find_all(True):
+        if t.name not in ALLOWED_TAGS:
+            t.unwrap()
+            continue
+        keep = ALLOWED_ATTRS.get(t.name, set())
+        t.attrs = {k: v for k, v in t.attrs.items() if k in keep}
+        for attr in ("href", "src"):
+            if t.has_attr(attr):
+                t[attr] = urljoin(base_url, t[attr])
+    for t in node.find_all(string=True):
+        t.replace_with(re.sub(r"[ \t\xa0]{2,}", " ", str(t)))
+    for t in node.find_all(["p", "div", "li"]):
+        if not t.get_text(strip=True).replace("\xa0", "") and not t.find(["img", "table"]):
+            t.decompose()
+    return node.decode_contents().strip()
+
+
+def fetch_article(url, selectors):
+    soup = BeautifulSoup(fetch(url), "lxml")
+    for sel in selectors:
+        node = soup.select_one(sel)
+        if node and node.get_text(strip=True):
+            return clean_content(node, url), sel
+    return "", None
+
+
+def add_full_content(entries, cfg, delay=1.0):
+    sel = cfg["selectors"]
+    candidates = sel.get("content") or DEFAULT_CONTENT_SELECTORS
+    if isinstance(candidates, str):
+        candidates = [candidates]
+    n = int(cfg.get("content_limit", 15))
+    ok = 0
+    for e in entries[:n]:
+        try:
+            body, used = fetch_article(e["url"], candidates)
+        except Exception as ex:  # noqa: BLE001  (un artículo que falla no tumba el feed)
+            print(f"[{cfg['name']}] aviso: no se pudo leer {e['url']}: {ex}", file=sys.stderr)
+            body, used = "", None
+        if body:
+            e["content"] = body
+            ok += 1
+        time.sleep(delay)
+    print(f"[{cfg['name']}] contenido completo en {ok}/{min(n, len(entries))} noticias")
+    return ok
+
+
 def write_feed(cfg, entries, out_dir):
     fg = FeedGenerator()
     fg.id(cfg["url"])
@@ -127,12 +190,19 @@ def write_feed(cfg, entries, out_dir):
         fe.guid(e["url"], permalink=True)
         fe.title(e["title"])
         fe.link(href=e["url"])
+        full = e.get("content", "")
         body = ""
-        if e["image"]:
+        if e["image"] and "<img" not in full:      # portada solo si el cuerpo no trae ya imágenes
             body += f'<p><img src="{html.escape(e["image"])}" alt=""></p>'
-        if e["summary"]:
+        if full:
+            body += full
+        elif e["summary"]:
             body += f"<p>{html.escape(e['summary'])}</p>"
-        fe.description(body or html.escape(e["title"]))
+        fe.description(e["summary"] and html.escape(e["summary"]) or html.escape(e["title"]))
+        if full:
+            fe.content(content=body, type="CDATA")
+        else:
+            fe.description(body or html.escape(e["title"]))
         if e["date"]:
             fe.pubDate(e["date"])
     path = out_dir / f"{cfg['name']}.xml"
@@ -177,6 +247,8 @@ def main():
                 print(f"[{cfg['name']}] ERROR: 0 items. HTML guardado en {dbg}/ para ajustar selectores.", file=sys.stderr)
                 failed = True
                 continue
+            if cfg.get("fetch_content", False) and not args.html:
+                add_full_content(entries, cfg, float(conf.get("delay", 1.0)))
             sin_fecha = sum(1 for e in entries if not e["date"])
             if sin_fecha:
                 print(f"[{cfg['name']}] aviso: {sin_fecha} items sin fecha")

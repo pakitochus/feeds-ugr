@@ -2,15 +2,19 @@
 # Puedes añadir tantas como quieras.
 timezone: Europe/Madrid
 limit: 30            # máximo de items por feed
+delay: 1.0           # segundos de pausa entre descargas de artículos
 
 feeds:
   - name: secretaria-general-ugr
     title: "Secretaría General UGR - Noticias"
     url: https://secretariageneral.ugr.es/informacion/noticias
     language: es
+    fetch_content: true      # entra en cada noticia y mete el cuerpo completo en el feed
+    content_limit: 15        # solo las N más recientes (menos peticiones)
     selectors:               # selectores CSS (salvo 'item', se aplican dentro de cada item)
       item: ".view-noticias .views-row"   # bloque de cada noticia (Drupal Views)
       title: "h2 a"                       # el texto es el título y el href el enlace
       date: ".field--name-created"        # fecha de publicación, p.ej. "Lun, 26/10/2026 - 13:13"
       summary: ".field--name-field-resumen"  # opcional
       image: "img"                        # opcional
+      # content: [".field--name-body"]    # opcional: selector(es) del cuerpo en la página de la noticia
