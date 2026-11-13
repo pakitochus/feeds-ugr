@@ -1,0 +1,16 @@
+# Una entrada por web. El XML resultante será  <name>.xml
+# Puedes añadir tantas como quieras.
+timezone: Europe/Madrid
+limit: 30            # máximo de items por feed
+
+feeds:
+  - name: secretaria-general-ugr
+    title: "Secretaría General UGR - Noticias"
+    url: https://secretariageneral.ugr.es/informacion/noticias
+    language: es
+    selectors:               # selectores CSS (salvo 'item', se aplican dentro de cada item)
+      item: ".view-noticias .views-row"   # bloque de cada noticia (Drupal Views)
+      title: "h2 a"                       # el texto es el título y el href el enlace
+      date: ".field--name-created"        # fecha de publicación, p.ej. "Lun, 26/10/2026 - 13:13"
+      summary: ".field--name-field-resumen"  # opcional
+      image: "img"                        # opcional
