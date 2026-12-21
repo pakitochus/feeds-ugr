@@ -17,7 +17,7 @@ from feedgen.feed import FeedGenerator
 
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
-DATE_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})(?:\s*[-–]\s*(\d{1,2}):(\d{2}))?")
+DATE_RE = re.compile(r"(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:\s*[-–]\s*(\d{1,2}):(\d{2}))?")
 TIME_RE = re.compile(r"\d{1,2}:\d{2}")
 
 
