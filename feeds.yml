@@ -18,3 +18,13 @@ feeds:
       summary: ".field--name-field-resumen"  # opcional
       image: "img"                        # opcional
       # content: [".field--name-body"]    # opcional: selector(es) del cuerpo en la página de la noticia
+  - name: concursos-acceso-ugr
+    title: "UGR PDI - Concursos de acceso (convocatorias)"
+    url: https://serviciopdi.ugr.es/funcionario/concursosacceso/convocatorias/index.html
+    language: es
+    fetch_content: false
+    selectors:
+      # Equivale a tu XPath /html/body/div[2]/div[1]/ul/li[1]/a, pero con todos los li
+      item: "body > div:nth-of-type(2) > div:nth-of-type(1) > ul > li"
+      title: "a"
+      date: "a"        # la fecha va dentro del texto del enlace: "(Resolución de 06-05-2026)"
